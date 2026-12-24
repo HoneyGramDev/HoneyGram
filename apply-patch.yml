@@ -1,0 +1,29 @@
+name: Apply patch
+on:
+  push:
+    paths: [ "*.patch" ]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply, commit and start the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch -q --depth=1 origin "$BEFORE"
+          FILES=$(git diff --name-only --diff-filter=AM "$BEFORE" HEAD -- ':(glob)*.patch')
+          [ -n "$FILES" ] || exit 0
+          for f in $FILES; do
+            git apply --index "$f"
+            git rm -q -f "$f"
+          done
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git commit -q -m "Apply patch"
+          git push
+          gh workflow run release.yml --ref "$GITHUB_REF_NAME"
