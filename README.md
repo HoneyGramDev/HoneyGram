@@ -1,46 +1,44 @@
-## Telegram messenger for Android
+<div align="center">
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+<img src="logo.png" width="140" alt="HoneyGram">
 
-## Creating your Telegram Application
+# HoneyGram
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+**Неофициальный клиент Telegram для Android с медовым характером**
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+[![Канал](https://img.shields.io/badge/Канал-@HoneyGram__list-F4A624?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/HoneyGram_list)
+[![Владелец](https://img.shields.io/badge/Владелец-@huneker-E8820C?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/huneker)
 
-### API, Protocol documentation
+[![Скачать](https://img.shields.io/badge/⬇_Скачать-последняя_версия-2E9E5B?style=for-the-badge)](https://github.com/emojiownertg-hash/HoneyGram/releases/latest)
+[![Все версии](https://img.shields.io/badge/📦_Все_версии-релизы-2D86D9?style=for-the-badge)](https://github.com/emojiownertg-hash/HoneyGram/releases)
 
-Telegram API manuals: https://core.telegram.org/api
+![Версия](https://img.shields.io/github/v/release/emojiownertg-hash/HoneyGram?label=версия&color=F4A624)
+![Android](https://img.shields.io/badge/Android-6.0+-3DDC84?logo=android&logoColor=white)
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+</div>
 
-### Compilation Guide
+---
 
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
+## 🍯 О проекте
 
-You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
+HoneyGram — это форк открытого клиента Telegram для Android со своим оформлением и дополнительными функциями.
 
-1. Clone the Telegram source code with its submodules:
-   ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
-   ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
-   ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
-   ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
+## ✨ Возможности
 
-### Localization
+| | |
+|---|---|
+| 🎨 | Своя иконка и название |
+| 🆔 | ID пользователя и примерный год регистрации |
+| 🏅 | Значки HoneyGram с описаниями |
+| 🚀 | Автоматические сборки и релизы |
 
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+## 📲 Установка
+
+1. Открой [последний релиз](https://github.com/emojiownertg-hash/HoneyGram/releases/latest).
+2. Скачай APK.
+3. Разреши установку из этого источника и открой файл.
+
+## ⚖️ Лицензия
+
+Основано на [Telegram для Android](https://github.com/DrKLO/Telegram). Лицензия указана в файле [LICENSE](LICENSE).
+HoneyGram не связан с Telegram и не является его официальным приложением.
