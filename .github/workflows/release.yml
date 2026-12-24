@@ -1,0 +1,63 @@
+name: Build and release
+on:
+  push:
+    branches: [ "**" ]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      APP_ID: ${{ secrets.APP_ID }}
+      APP_HASH: ${{ secrets.APP_HASH }}
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Check secrets and apply them
+        run: |
+          for v in APP_ID APP_HASH KEYSTORE_B64 GOOGLE_SERVICES_JSON ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS; do
+            [ -n "${!v}" ] || { echo "Missing secret for $v"; exit 1; }
+          done
+          # gradle.properties must not override the alias from secrets
+          sed -i '/^RELEASE_\(STORE_PASSWORD\|KEY_PASSWORD\|KEY_ALIAS\)=/d' gradle.properties
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i "s/\(int APP_ID = \)[0-9]*;/\1$APP_ID;/; s/\(String APP_HASH = \)\"[^\"]*\";/\1\"$APP_HASH\";/" $F
+          echo "$KEYSTORE_B64" | base64 -d > TMessagesProj/config/release.keystore
+          printf '%s' "$GOOGLE_SERVICES_JSON" > TMessagesProj_App/google-services.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.9.2
+      - name: Install Android components
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build APK
+        run: gradle :TMessagesProj_App:assembleAfatRelease --stacktrace
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d= -f2)
+          TAG="v$VERSION-hg.${{ github.run_number }}"
+          APK=$(find TMessagesProj_App/build/outputs/apk -name '*.apk' | head -n1)
+          cp "$APK" "HoneyGram-$TAG.apk"
+          { cat CHANGELOG.md; echo; echo "## Коммит"; git log -1 --format='- %s (%h)'; } > notes.md
+          gh release create "$TAG" "HoneyGram-$TAG.apk" --title "HoneyGram $TAG" --notes-file notes.md --target "$GITHUB_SHA"
