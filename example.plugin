@@ -1,0 +1,9 @@
+{
+  "name": "Пример",
+  "author": "huneker",
+  "description": "Меняет пару надписей",
+  "strings": {
+    "SavedMessages": "Горшочек мёда",
+    "Contacts": "Мой рой"
+  }
+}
