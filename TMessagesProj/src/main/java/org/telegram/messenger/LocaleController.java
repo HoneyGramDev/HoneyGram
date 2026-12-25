@@ -4814,15 +4814,24 @@ public class LocaleController {
 
     private String getStringV2(String key, @StringRes int stringRes, String fallback) {
         final String value = getRawStringV2(key, stringRes, fallback);
-        final String fromPlugin = key == null ? null : HoneyPlugins.get(key);
+        final String fromPlugin = key == null || ApplicationLoader.applicationContext == null ? null : HoneyPlugins.get(key);
         if (fromPlugin != null) {
             return fromPlugin;
         }
         // only replaces Russian texts
-        if (value != null && key != null && HG_WORDS.containsKey(key) && value.matches("(?s).*[а-яА-Я].*") && isHoneyLanguage()) {
+        if (value != null && key != null && HG_WORDS.containsKey(key) && value.matches("(?s).*[а-яА-Я].*") && ApplicationLoader.applicationContext != null && isHoneyLanguage()) {
             return HG_WORDS.get(key);
         }
-        return value == null ? null : HG_BRAND.matcher(value).replaceAll("HoneyGram");
+        if (value == null) {
+            return null;
+        }
+        String result = HG_BRAND.matcher(value).replaceAll("HoneyGram");
+        // texts about passwords, codes and payments stay as they are
+        if (ApplicationLoader.applicationContext != null && isHoneyLanguage()
+                && (key == null || !key.matches("(?i).*(password|passcode|login|code|pay).*"))) {
+            result = HoneyWords.apply(result);
+        }
+        return result;
     }
 
     private String getRawStringV2(String key, @StringRes int stringRes, String fallback) {
