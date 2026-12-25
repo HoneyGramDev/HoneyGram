@@ -4780,7 +4780,14 @@ public class LocaleController {
     }
 
     @Nullable
+    private static final java.util.regex.Pattern HG_BRAND = java.util.regex.Pattern.compile("Telegram(?! Premium| Stars|\\.[a-z])");
+
     private String getStringV2(String key, @StringRes int stringRes, String fallback) {
+        final String value = getRawStringV2(key, stringRes, fallback);
+        return value == null ? null : HG_BRAND.matcher(value).replaceAll("HoneyGram");
+    }
+
+    private String getRawStringV2(String key, @StringRes int stringRes, String fallback) {
         final Context context = ApplicationLoader.applicationContext;
         String value;
 

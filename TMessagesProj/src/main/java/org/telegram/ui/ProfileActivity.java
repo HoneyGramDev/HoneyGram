@@ -621,6 +621,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int hg_info = 9001;
 
     private Rect rect = new Rect();
 
@@ -3167,6 +3168,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         return true;
                     });
                     presentFragment(fragment);
+                } else if (id == hg_info) {
+                    showHoneyInfo();
                 } else if (id == share) {
                     onShareClicked();
                 } else if (id == add_shortcut) {
@@ -12400,7 +12403,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 getFileLoader().loadFile(imageLocation, user, null, FileLoader.PRIORITY_LOW, 1);
             }
 
-            CharSequence newString = UserObject.getUserName(user);
+            CharSequence newString = org.telegram.messenger.HoneyBadges.decorate(currentAccount, user.id, UserObject.getUserName(user));
             String newString2;
             boolean hiddenStatusButton = false;
             if (user.id == getUserConfig().getClientUserId()) {
@@ -12991,6 +12994,51 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return color;
     }
 
+    private void showHoneyInfo() {
+        if (getParentActivity() == null) return;
+        final long id = userId;
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("Информация");
+        builder.setMessage("ID: " + id + "\nРегистрация (очень примерно): " + estimateRegistrationYear(id) + org.telegram.messenger.HoneyBadges.describe(id));
+        builder.setPositiveButton("Копировать ID", (d, w) -> AndroidUtilities.addToClipboard(String.valueOf(id)));
+        if (org.telegram.messenger.HoneyBadges.isOwner(currentAccount)) {
+            builder.setNegativeButton("Значки", (d, w) -> AndroidUtilities.runOnUIThread(() -> showHoneyBadges(id), 200));
+        } else {
+            builder.setNegativeButton("Закрыть", null);
+        }
+        showDialog(builder.create());
+    }
+
+    private void showHoneyBadges(long id) {
+        if (getParentActivity() == null) return;
+        final String[] keys = org.telegram.messenger.HoneyBadges.KEYS;
+        final CharSequence[] items = new CharSequence[keys.length + 1];
+        for (int i = 0; i < keys.length; i++) {
+            items[i] = org.telegram.messenger.HoneyBadges.TITLES[i];
+        }
+        items[keys.length] = "Убрать значок";
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("Значки HoneyGram");
+        builder.setItems(items, (d, which) -> {
+            final boolean ok = org.telegram.messenger.HoneyBadges.set(currentAccount, id, which < keys.length ? keys[which] : null);
+            android.widget.Toast.makeText(getParentActivity(), ok ? "Отправлено в канал" : "Канал ещё загружается, повторите", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        showDialog(builder.create());
+    }
+
+    // Telegram does not expose the registration date: this is a rough guess from the ID.
+    private static String estimateRegistrationYear(long id) {
+        if (id < 100_000_000L) return "2013–2014";
+        if (id < 300_000_000L) return "2015–2016";
+        if (id < 600_000_000L) return "2017–2018";
+        if (id < 1_200_000_000L) return "2019–2020";
+        if (id < 5_000_000_000L) return "2020–2021";
+        if (id < 6_000_000_000L) return "2021–2022";
+        if (id < 7_000_000_000L) return "2023";
+        if (id < 8_000_000_000L) return "2024";
+        return "2025 или позже";
+    }
+
     private void createActionBarMenu(boolean animated) {
         if (actionBar == null || otherItem == null) {
             return;
@@ -13040,8 +13088,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     linkItem = otherItem.addSubItem(copy_link_profile, R.drawable.msg_link2, getString(R.string.ProfileCopyLink));
                     updateItemsUsername();
                 }
+                otherItem.addSubItem(hg_info, R.drawable.msg_info, "ID и регистрация");
                 selfUser = true;
             } else {
+                otherItem.addSubItem(hg_info, R.drawable.msg_info, "ID и регистрация");
                 if (user.bot && user.bot_can_edit) {
                     editItemVisible = true;
                 }
