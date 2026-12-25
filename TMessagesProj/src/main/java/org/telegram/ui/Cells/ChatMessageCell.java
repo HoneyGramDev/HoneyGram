@@ -15729,6 +15729,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (currentMessageObject.messageOwner.video_processing_pending) {
             timeString = formatString(R.string.ScheduledTimeApprox, timeString);
         }
+        if (org.telegram.messenger.HoneyDeleted.isDeleted(currentAccount, messageObject.messageOwner.peer_id == null ? 0 : messageObject.messageOwner.peer_id.channel_id, messageObject.getId())) {
+            timeString = "🗑 " + timeString;
+        }
         if (signString != null) {
             if (messageObject.messageOwner.via_business_bot_id != 0) {
                 currentTimeString = timeString + ", ";

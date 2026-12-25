@@ -694,6 +694,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int reportReactionRow;
     private int reportDividerRow;
     private int addToContactsRow;
+    private int hgBadgeRow;
     private int inviteToBotRow;
     private int inviteToBotDividerRow;
     private int addToGroupButtonRow;
@@ -4792,6 +4793,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (notificationsSimpleRow >= 0 && listAdapter != null) {
                     listAdapter.notifyItemChanged(notificationsSimpleRow);
                 }
+            } else if (position == hgBadgeRow) {
+                showHoneyBadges(userId);
             } else if (position == addToContactsRow) {
                 TLRPC.User user = getMessagesController().getUser(userId);
                 Bundle args = new Bundle();
@@ -11558,6 +11561,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         reportReactionRow = -1;
         deleteReactionRow = -1;
         addToContactsRow = -1;
+        hgBadgeRow = -1;
         emptyRow = -1;
         emptyRow2 = -1;
         infoHeaderRow = -1;
@@ -11860,6 +11864,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
                 if (!myProfile && showAddToContacts && user != null && !user.contact && !user.bot && !UserObject.isService(user.id)) {
                     addToContactsRow = rowCount++;
+                    divider = true;
+                }
+                if (!myProfile && user != null && !user.bot && org.telegram.messenger.HoneyBadges.canIssue(currentAccount)) {
+                    hgBadgeRow = rowCount++;
                     divider = true;
                 }
                 if (!myProfile && reportReactionMessageId != 0 && reportReactionFromDialogId < 0) {
@@ -12403,7 +12411,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 getFileLoader().loadFile(imageLocation, user, null, FileLoader.PRIORITY_LOW, 1);
             }
 
-            CharSequence newString = org.telegram.messenger.HoneyBadges.decorate(currentAccount, user.id, UserObject.getUserName(user));
+            CharSequence newString = org.telegram.messenger.HoneyBadges.decorate(currentAccount, user.id, UserObject.getUserName(user), nameTextView[1]);
             String newString2;
             boolean hiddenStatusButton = false;
             if (user.id == getUserConfig().getClientUserId()) {
@@ -13001,7 +13009,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         builder.setTitle("Информация");
         builder.setMessage("ID: " + id + "\nРегистрация (очень примерно): " + estimateRegistrationYear(id) + org.telegram.messenger.HoneyBadges.describe(id));
         builder.setPositiveButton("Копировать ID", (d, w) -> AndroidUtilities.addToClipboard(String.valueOf(id)));
-        if (org.telegram.messenger.HoneyBadges.isOwner(currentAccount)) {
+        if (org.telegram.messenger.HoneyBadges.canIssue(currentAccount)) {
             builder.setNegativeButton("Значки", (d, w) -> AndroidUtilities.runOnUIThread(() -> showHoneyBadges(id), 200));
         } else {
             builder.setNegativeButton("Закрыть", null);
@@ -13017,19 +13025,38 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void showHoneyBadges(long id) {
         if (getParentActivity() == null) return;
-        final String[] keys = org.telegram.messenger.HoneyBadges.KEYS;
-        final CharSequence[] items = new CharSequence[keys.length + 1];
-        for (int i = 0; i < keys.length; i++) {
-            items[i] = org.telegram.messenger.HoneyBadges.TITLES[i];
-        }
-        items[keys.length] = "Убрать значок";
+        final boolean owner = org.telegram.messenger.HoneyBadges.isOwner(currentAccount);
+        final CharSequence[] items = owner
+                ? new CharSequence[]{"Создатель", "Модератор", "Поддержал Honey", "Проверенный", "Разработчик", "Убрать все значки"}
+                : new CharSequence[]{"Проверенный"};
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
         builder.setTitle("Значки HoneyGram");
         builder.setItems(items, (d, which) -> {
-            final boolean ok = org.telegram.messenger.HoneyBadges.set(currentAccount, id, which < keys.length ? keys[which] : null);
-            android.widget.Toast.makeText(getParentActivity(), ok ? "Отправлено в канал" : "Канал ещё загружается, повторите", android.widget.Toast.LENGTH_SHORT).show();
+            final String key = !owner ? "verified" : which < 5 ? org.telegram.messenger.HoneyBadges.KEYS[which] : null;
+            if ("verified".equals(key)) {
+                AndroidUtilities.runOnUIThread(() -> askHoneyReason(id), 200);
+            } else {
+                sendHoneyBadge(id, key, "");
+            }
         });
         showDialog(builder.create());
+    }
+
+    private void askHoneyReason(long id) {
+        if (getParentActivity() == null) return;
+        final android.widget.EditText input = new android.widget.EditText(getParentActivity());
+        input.setHint("За что проверен");
+        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourcesProvider);
+        builder.setTitle("Проверка");
+        builder.setView(input);
+        builder.setPositiveButton("Выдать", (d, w) -> sendHoneyBadge(id, "verified", input.getText().toString().trim()));
+        showDialog(builder.create());
+    }
+
+    private void sendHoneyBadge(long id, String key, String reason) {
+        final boolean ok = org.telegram.messenger.HoneyBadges.set(currentAccount, id, key, reason);
+        android.widget.Toast.makeText(getParentActivity(), ok ? "Отправлено в канал" : "Канал ещё загружается, повторите", android.widget.Toast.LENGTH_SHORT).show();
     }
 
     // Telegram does not expose the registration date: this is a rough guess from the ID.
@@ -14496,7 +14523,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             value = "";
                             usernames = new ArrayList<>();
                         }
-                        detailCell.setTextAndValue(text, alsoUsernamesString(username, usernames, value), infoEndRowEmpty == -1 && (isTopic || bizHoursRow != -1 || bizLocationRow != -1) && birthdayRow < 0);
+                        detailCell.setTextAndValue(text, android.text.TextUtils.concat(alsoUsernamesString(username, usernames, value), " · ID " + (userId != 0 ? userId : chatId)), infoEndRowEmpty == -1 && (isTopic || bizHoursRow != -1 || bizLocationRow != -1) && birthdayRow < 0);
                     } else if (position == locationRow) {
                         if (chatInfo != null && chatInfo.location instanceof TLRPC.TL_channelLocation) {
                             TLRPC.TL_channelLocation location = (TLRPC.TL_channelLocation) chatInfo.location;
@@ -14735,6 +14762,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setTextAndIcon(LocaleController.getString(R.string.AddMember), R.drawable.msg_contact_add, membersSectionRow == -1 || isNextPositionMember);
                     } else if (position == sendMessageRow) {
                         textCell.setText(LocaleController.getString(R.string.SendMessageLocation), true);
+                    } else if (position == hgBadgeRow) {
+                        textCell.setTextAndIcon("Выдать значок", R.drawable.msg_info, false);
+                        textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                     } else if (position == addToContactsRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.AddToContacts), R.drawable.msg_contact_add, false);
                         textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
@@ -15284,7 +15314,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     position == questionRow || position == devicesRow || position == filtersRow || position == stickersRow ||
                     position == faqRow || position == policyRow || position == sendLogsRow || position == sendLastLogsRow ||
                     position == clearLogsRow || position == switchBackendRow || position == setAvatarRow || position == addToGroupButtonRow || position == inviteToBotRow ||
-                    position == addToContactsRow || position == liteModeRow || position == premiumGiftingRow || position == businessRow ||
+                    position == hgBadgeRow || position == addToContactsRow || position == liteModeRow || position == premiumGiftingRow || position == businessRow ||
                     position == botStarsBalanceRow || position == botTonBalanceRow || position == channelBalanceRow || position == botPermissionLocation ||
                     position == botPermissionBiometry || position == botPermissionEmojiStatus || position == tonRow
             ) {
@@ -16654,6 +16684,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, deleteReactionRow, sparseIntArray);
             put(++pointer, reportReactionRow, sparseIntArray);
             put(++pointer, addToContactsRow, sparseIntArray);
+            put(++pointer, hgBadgeRow, sparseIntArray);
             put(++pointer, settingsTimerRow, sparseIntArray);
             put(++pointer, settingsKeyRow, sparseIntArray);
             put(++pointer, secretSettingsSectionRow, sparseIntArray);

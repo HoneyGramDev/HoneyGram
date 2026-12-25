@@ -19,6 +19,60 @@ public class HoneyPlugins {
     private static final Pattern PROTECTED = Pattern.compile("(?i).*(login|password|passcode|code|phone|pay|star|gift|scam|fake|delete|logout|log_out|terminat|session|device|privacy|report|secret|encrypt|verif).*");
     private static volatile HashMap<String, String> strings;
 
+    public static java.util.ArrayList<String> names() {
+        return new java.util.ArrayList<>(prefs().getAll().keySet());
+    }
+
+    public static void remove(String name) {
+        prefs().edit().remove(name).apply();
+        strings = null;
+        words = null;
+    }
+
+    /** lines look like "old = new" */
+    public static boolean create(String name, String lines) {
+        try {
+            final JSONObject map = new JSONObject();
+            for (String line : lines.split("\n")) {
+                final String[] p = line.split("=", 2);
+                if (p.length == 2 && p[0].trim().length() > 1) map.put(p[0].trim(), p[1].trim());
+            }
+            if (name.isEmpty() || map.length() == 0) return false;
+            prefs().edit().putString(name, new JSONObject().put("name", name).put("strings", new JSONObject()).put("words", map).toString()).apply();
+            words = null;
+            return true;
+        } catch (Exception e) {
+            FileLog.e(e);
+            return false;
+        }
+    }
+
+    private static volatile HashMap<String, String> words;
+
+    public static String applyWords(String text) {
+        HashMap<String, String> map = words;
+        if (map == null) {
+            map = new HashMap<>();
+            for (Object json : prefs().getAll().values()) {
+                try {
+                    final JSONObject values = new JSONObject((String) json).optJSONObject("words");
+                    if (values == null) continue;
+                    for (Iterator<String> it = values.keys(); it.hasNext(); ) {
+                        final String key = it.next();
+                        map.put(key, values.getString(key));
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+            words = map;
+        }
+        for (java.util.Map.Entry<String, String> entry : map.entrySet()) {
+            if (entry.getValue().indexOf('%') < 0) text = text.replace(entry.getKey(), entry.getValue());
+        }
+        return text;
+    }
+
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("honeygram_plugins", 0);
     }
@@ -92,6 +146,7 @@ public class HoneyPlugins {
                     prefs().edit().putString(name, json).apply();
                 }
                 strings = null;
+                words = null;
                 Toast.makeText(context, "Готово. Перезапустите приложение", Toast.LENGTH_LONG).show();
             });
             builder.setNegativeButton("Отмена", null);

@@ -15,9 +15,11 @@ public class HoneyBadges {
     public static final String[] KEYS = {"owner", "mod", "support", "verified", "dev"};
     public static final String[] TITLES = {"Создатель", "Модератор", "Поддержал Honey", "Проверенный", "Разработчик"};
     public static final String[] DESCRIPTIONS = {"Владелец и создатель HoneyGram", "Следит за порядком в HoneyGram", "Помог проекту HoneyGram", "Проверен командой HoneyGram", "Участвует в разработке HoneyGram"};
-    private static final int[] ICONS = {R.drawable.hg_badge_owner, R.drawable.hg_badge_mod, R.drawable.hg_badge_support, R.drawable.hg_badge_verified, R.drawable.hg_badge_dev};
+    static final int[] ICONS = {R.drawable.hg_badge_owner, R.drawable.hg_badge_mod, R.drawable.hg_badge_support, R.drawable.hg_badge_verified, R.drawable.hg_badge_dev};
 
-    private static final HashMap<Long, String> badges = new HashMap<>();
+    static final int[] COLORS = {0xffe8820c, 0xff2e9e5b, 0xffe0446b, 0xff2d86d9, 0xff7a52cc};
+    /** user id -> badge key -> reason */
+    private static final HashMap<Long, java.util.LinkedHashMap<String, String>> badges = new HashMap<>();
     private static TLRPC.Chat channel;
     private static long lastLoad;
 
@@ -25,20 +27,48 @@ public class HoneyBadges {
         return UserConfig.getInstance(account).getClientUserId() == OWNER_ID;
     }
 
-    public static CharSequence decorate(int account, long userId, CharSequence name) {
+    public static CharSequence decorate(int account, long userId, CharSequence name, android.view.View host) {
         refresh(account);
-        final int i = indexOf(badges.get(userId));
-        if (i < 0) return name;
-        final android.graphics.drawable.Drawable icon = ApplicationLoader.applicationContext.getDrawable(ICONS[i]).mutate();
-        icon.setBounds(0, 0, AndroidUtilities.dp(18), AndroidUtilities.dp(18));
-        final android.text.SpannableStringBuilder result = new android.text.SpannableStringBuilder(name).append("  ");
-        result.setSpan(new android.text.style.ImageSpan(icon), result.length() - 1, result.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        final java.util.LinkedHashMap<String, String> own = badges.get(userId);
+        if (own == null || own.isEmpty()) return name;
+        final android.text.SpannableStringBuilder result = new android.text.SpannableStringBuilder(name);
+        for (String key : own.keySet()) {
+            final int i = indexOf(key);
+            result.append("  ");
+            result.setSpan(new android.text.style.ImageSpan(new HoneyBadgeDrawable(i, host)), result.length() - 1, result.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         return result;
     }
 
     public static String describe(long userId) {
-        final int i = indexOf(badges.get(userId));
-        return i < 0 ? "" : "\n\nЗначок: " + TITLES[i] + "\n" + DESCRIPTIONS[i];
+        final java.util.LinkedHashMap<String, String> own = badges.get(userId);
+        if (own == null) return "";
+        final StringBuilder text = new StringBuilder();
+        for (java.util.Map.Entry<String, String> entry : own.entrySet()) {
+            final int i = indexOf(entry.getKey());
+            text.append("\n\n").append(TITLES[i]).append(": ").append(DESCRIPTIONS[i]);
+            if (entry.getValue().length() > 0) text.append("\nЗа что: ").append(entry.getValue());
+        }
+        return text.toString();
+    }
+
+    public static java.util.ArrayList<Long> holders(String key) {
+        final java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<Long, java.util.LinkedHashMap<String, String>> entry : badges.entrySet()) {
+            if (entry.getValue().containsKey(key)) ids.add(entry.getKey());
+        }
+        return ids;
+    }
+
+    private static boolean has(long userId, String key) {
+        final java.util.LinkedHashMap<String, String> own = badges.get(userId);
+        return own != null && own.containsKey(key);
+    }
+
+    /** Moderators (and unlisted "owner" badge holders) may only give the verification badge. */
+    public static boolean canIssue(int account) {
+        final long me = UserConfig.getInstance(account).getClientUserId();
+        return isOwner(account) || has(me, "mod") || has(me, "owner");
     }
 
     private static int indexOf(String key) {
@@ -64,8 +94,8 @@ public class HoneyBadges {
         }));
     }
 
-    // Newest posts come first, so the first record for a user wins.
-    private static void load(int account, int offsetId, HashMap<Long, String> found, HashSet<Long> seen, int page) {
+    // Newest posts come first, so the newest record about a badge wins.
+    private static void load(int account, int offsetId, HashMap<Long, java.util.LinkedHashMap<String, String>> found, HashSet<String> seen, int page) {
         final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
         final TLRPC.TL_inputPeerChannel peer = new TLRPC.TL_inputPeerChannel();
         peer.channel_id = channel.id;
@@ -78,12 +108,17 @@ public class HoneyBadges {
             final TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
             for (TLRPC.Message message : res.messages) {
                 if (message.message == null) continue;
-                final String[] p = message.message.trim().split(":");
+                final String[] p = message.message.trim().split(":", 5);
                 if (p.length < 3 || !"hg".equals(p[0])) continue;
                 try {
                     final long id = Long.parseLong(p[2]);
-                    if (seen.add(id) && "add".equals(p[1]) && p.length == 4 && indexOf(p[3]) >= 0) {
-                        found.put(id, p[3]);
+                    if (seen.contains(id + ":*")) continue;
+                    if ("del".equals(p[1])) {
+                        seen.add(id + ":" + (p.length > 3 ? p[3] : "*"));
+                    } else if ("add".equals(p[1]) && p.length > 3 && indexOf(p[3]) >= 0 && seen.add(id + ":" + p[3])) {
+                        java.util.LinkedHashMap<String, String> own = found.get(id);
+                        if (own == null) found.put(id, own = new java.util.LinkedHashMap<>());
+                        own.put(p[3], p.length > 4 ? p[4] : "");
                     }
                 } catch (NumberFormatException ignore) {
                 }
@@ -98,16 +133,21 @@ public class HoneyBadges {
     }
 
     /** Posts a record to the channel. Telegram only accepts it from a channel admin. */
-    public static boolean set(int account, long userId, String key) {
+    public static boolean set(int account, long userId, String key, String reason) {
         if (channel == null) {
             lastLoad = 0;
             refresh(account);
             return false;
         }
-        final String text = key == null ? "hg:del:" + userId : "hg:add:" + userId + ":" + key;
+        final String text = key == null ? "hg:del:" + userId : "hg:add:" + userId + ":" + key + (reason.isEmpty() ? "" : ":" + reason);
         SendMessagesHelper.getInstance(account).sendMessage(SendMessagesHelper.SendMessageParams.of(text, -channel.id));
-        if (key == null) badges.remove(userId);
-        else badges.put(userId, key);
+        if (key == null) {
+            badges.remove(userId);
+        } else {
+            java.util.LinkedHashMap<String, String> own = badges.get(userId);
+            if (own == null) badges.put(userId, own = new java.util.LinkedHashMap<>());
+            own.put(key, reason);
+        }
         return true;
     }
 }

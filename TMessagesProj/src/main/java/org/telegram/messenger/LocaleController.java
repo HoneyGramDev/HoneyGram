@@ -4831,6 +4831,9 @@ public class LocaleController {
                 && (key == null || !key.matches("(?i).*(password|passcode|login|code|pay).*"))) {
             result = HoneyWords.apply(result);
         }
+        if (ApplicationLoader.applicationContext != null && (key == null || !key.matches("(?i).*(password|passcode|login|code|pay).*"))) {
+            result = HoneyPlugins.applyWords(result);
+        }
         return result;
     }
 
