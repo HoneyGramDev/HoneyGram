@@ -4782,8 +4782,46 @@ public class LocaleController {
     @Nullable
     private static final java.util.regex.Pattern HG_BRAND = java.util.regex.Pattern.compile("Telegram(?! Premium| Stars|\\.[a-z])");
 
+    private static final java.util.HashMap<String, String> HG_WORDS = new java.util.HashMap<>();
+    static {
+        HG_WORDS.put("Settings", "Улей");
+        HG_WORDS.put("SavedMessages", "Мои соты");
+        HG_WORDS.put("Contacts", "Пчёлы");
+        HG_WORDS.put("MainTabsContacts", "Пчёлы");
+        HG_WORDS.put("MainTabsChats", "Соты");
+        HG_WORDS.put("MainTabsSettings", "Улей");
+        HG_WORDS.put("Calls", "Жужжалки");
+        HG_WORDS.put("NewGroup", "Новый рой");
+        HG_WORDS.put("NewChannel", "Новая пасека");
+        HG_WORDS.put("Search", "Поиск нектара");
+        HG_WORDS.put("Online", "жужжит");
+        HG_WORDS.put("Typing", "жужжит…");
+        HG_WORDS.put("TypeMessage", "Сообщение с мёдом");
+        HG_WORDS.put("NoMessages", "В сотах пусто");
+        HG_WORDS.put("NoChats", "В улье пока тихо");
+        HG_WORDS.put("Connecting", "Летим…");
+        HG_WORDS.put("Updating", "Собираем мёд…");
+        HG_WORDS.put("WaitingForNetwork", "Ждём ветра…");
+    }
+
+    public static boolean isHoneyLanguage() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("honeygram", 0).getBoolean("language", true);
+    }
+
+    public static void toggleHoneyLanguage() {
+        ApplicationLoader.applicationContext.getSharedPreferences("honeygram", 0).edit().putBoolean("language", !isHoneyLanguage()).apply();
+    }
+
     private String getStringV2(String key, @StringRes int stringRes, String fallback) {
         final String value = getRawStringV2(key, stringRes, fallback);
+        final String fromPlugin = key == null ? null : HoneyPlugins.get(key);
+        if (fromPlugin != null) {
+            return fromPlugin;
+        }
+        // only replaces Russian texts
+        if (value != null && key != null && HG_WORDS.containsKey(key) && value.matches("(?s).*[а-яА-Я].*") && isHoneyLanguage()) {
+            return HG_WORDS.get(key);
+        }
         return value == null ? null : HG_BRAND.matcher(value).replaceAll("HoneyGram");
     }
 

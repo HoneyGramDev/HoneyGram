@@ -3788,6 +3788,16 @@ public class Theme {
         themesDict.put("Day", themeInfo);
 
         themeInfo = new ThemeInfo();
+        themeInfo.name = "Honey";
+        themeInfo.assetName = "honey.attheme";
+        themeInfo.previewBackgroundColor = 0xfffff6de;
+        themeInfo.previewInColor = 0xffffffff;
+        themeInfo.previewOutColor = 0xffffc93c;
+        themeInfo.sortIndex = 0;
+        themes.add(themeInfo);
+        themesDict.put("Honey", themeInfo);
+
+        themeInfo = new ThemeInfo();
         themeInfo.name = "Night";
         themeInfo.assetName = "night.attheme";
         themeInfo.previewBackgroundColor = 0xff535659;
@@ -3861,6 +3871,9 @@ public class Theme {
         try {
             final ThemeInfo themeDarkBlue = themesDict.get("Dark Blue");
 
+            if (!preferences.getBoolean("hg_theme_applied", false)) {
+                preferences.edit().putString("theme", "Honey").putBoolean("hg_theme_applied", true).commit();
+            }
             String theme = preferences.getString("theme", null);
             if ("Default".equals(theme)) {
                 applyingTheme = themesDict.get("Blue");

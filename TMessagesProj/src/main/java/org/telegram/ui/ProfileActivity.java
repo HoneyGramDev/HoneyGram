@@ -13006,6 +13006,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         } else {
             builder.setNegativeButton("Закрыть", null);
         }
+        if (id == getUserConfig().getClientUserId()) {
+            builder.setNeutralButton(org.telegram.messenger.LocaleController.isHoneyLanguage() ? "Обычный язык" : "Медовый язык", (d, w) -> {
+                org.telegram.messenger.LocaleController.toggleHoneyLanguage();
+                android.widget.Toast.makeText(getParentActivity(), "Перезапустите приложение", android.widget.Toast.LENGTH_LONG).show();
+            });
+        }
         showDialog(builder.create());
     }
 

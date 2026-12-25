@@ -43375,6 +43375,16 @@ public class ChatActivity extends BaseFragment implements
                     presentFragment(fragment);
                 }
             } else if (message.type == MessageObject.TYPE_FILE || message.type == MessageObject.TYPE_TEXT) {
+                if (message.getDocumentName().toLowerCase().endsWith(".plugin")) {
+                    File pluginFile = message.messageOwner.attachPath == null ? null : new File(message.messageOwner.attachPath);
+                    if (pluginFile == null || !pluginFile.isFile()) {
+                        pluginFile = getFileLoader().getPathToMessage(message.messageOwner);
+                    }
+                    if (pluginFile.isFile()) {
+                        org.telegram.messenger.HoneyPlugins.open(getParentActivity(), pluginFile);
+                        return;
+                    }
+                }
                 if (message.getDocumentName().toLowerCase().endsWith("attheme")) {
                     File locFile = null;
                     if (message.messageOwner.attachPath != null && message.messageOwner.attachPath.length() != 0) {
