@@ -12411,7 +12411,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 getFileLoader().loadFile(imageLocation, user, null, FileLoader.PRIORITY_LOW, 1);
             }
 
-            CharSequence newString = org.telegram.messenger.HoneyBadges.decorate(currentAccount, user.id, UserObject.getUserName(user), nameTextView[1]);
+            CharSequence newString = org.telegram.messenger.HoneyBadges.decorate(currentAccount, user.id, UserObject.getUserName(user), nameTextView);
             String newString2;
             boolean hiddenStatusButton = false;
             if (user.id == getUserConfig().getClientUserId()) {
