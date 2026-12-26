@@ -85,6 +85,16 @@ public class HoneySettingsActivity extends BaseFragment {
             fill(context);
         });
 
+        row(context, "Стиль моих сообщений", org.telegram.messenger.HoneyStyle.NAMES[org.telegram.messenger.HoneyStyle.get()], v -> {
+            final AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+            builder.setTitle("Стиль сообщений");
+            builder.setItems(org.telegram.messenger.HoneyStyle.NAMES, (d, which) -> {
+                org.telegram.messenger.HoneyStyle.set(which);
+                fill(context);
+            });
+            showDialog(builder.create());
+        });
+
         header(context, "Галочки");
         for (int i = 0; i < HoneyBadges.KEYS.length; i++) {
             final int index = i;
@@ -99,6 +109,17 @@ public class HoneySettingsActivity extends BaseFragment {
             });
         }
         row(context, "Создать плагин", null, v -> createPlugin(context));
+        row(context, "Скопировать все плагины", null, v -> {
+            AndroidUtilities.addToClipboard(HoneyPlugins.exportAll());
+            Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show();
+        });
+        row(context, "Вставить плагины из буфера", null, v -> {
+            final android.content.ClipboardManager clipboard = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            final android.content.ClipData clip = clipboard.getPrimaryClip();
+            final int count = clip == null || clip.getItemCount() == 0 ? 0 : HoneyPlugins.importAll(String.valueOf(clip.getItemAt(0).getText()));
+            Toast.makeText(context, "Добавлено: " + count, Toast.LENGTH_SHORT).show();
+            fill(context);
+        });
     }
 
     private void showHolders(int index) {

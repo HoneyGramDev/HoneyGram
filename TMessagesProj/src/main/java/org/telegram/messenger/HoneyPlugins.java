@@ -23,6 +23,32 @@ public class HoneyPlugins {
         return new java.util.ArrayList<>(prefs().getAll().keySet());
     }
 
+    public static String exportAll() {
+        return new JSONObject(prefs().getAll()).toString();
+    }
+
+    public static int importAll(String text) {
+        try {
+            final JSONObject all = new JSONObject(text);
+            final SharedPreferences.Editor editor = prefs().edit();
+            int count = 0;
+            for (Iterator<String> it = all.keys(); it.hasNext(); ) {
+                final String name = it.next();
+                final String json = all.getString(name);
+                new JSONObject(json);
+                editor.putString(name, json);
+                count++;
+            }
+            editor.apply();
+            strings = null;
+            words = null;
+            return count;
+        } catch (Exception e) {
+            FileLog.e(e);
+            return 0;
+        }
+    }
+
     public static void remove(String name) {
         prefs().edit().remove(name).apply();
         strings = null;
